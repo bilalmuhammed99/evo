@@ -24,10 +24,6 @@ final class TrackingStarted extends TripEvent {
   const TrackingStarted();
 }
 
-final class ConnectionToggled extends TripEvent {
-  const ConnectionToggled();
-}
-
 final class TripReset extends TripEvent {
   const TripReset();
 }
@@ -39,8 +35,14 @@ final class _PlaceRequested extends TripEvent {
   final LatLng location;
 }
 
-final class _TrackingReceived extends TripEvent {
-  const _TrackingReceived(this.event);
+final class _CaptainMoved extends TripEvent {
+  const _CaptainMoved(this.travelled);
 
-  final TrackingEvent event;
+  final double travelled;
+}
+
+final class _ConnectionChanged extends TripEvent {
+  const _ConnectionChanged({required this.isConnected});
+
+  final bool isConnected;
 }

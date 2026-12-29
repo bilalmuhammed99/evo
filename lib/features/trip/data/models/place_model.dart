@@ -3,28 +3,30 @@ import 'package:latlong2/latlong.dart';
 import '../../domain/entities/place.dart';
 
 class PlaceModel {
-  const PlaceModel({this.name, this.road, this.suburb});
+  const PlaceModel({this.road, this.district});
 
   factory PlaceModel.fromJson(Map<String, dynamic> json) {
-    final address = json['address'] as Map<String, dynamic>? ?? const {};
+    final components = [
+      for (final result in json['results'] as List)
+        ...(result['address_components'] as List).cast<Map<String, dynamic>>(),
+    ];
+
+    String? nameOf(String type) => components
+        .where((component) => (component['types'] as List).contains(type))
+        .map((component) => component['long_name'] as String)
+        .firstOrNull;
 
     return PlaceModel(
-      name: json['name'] as String?,
-      road: address['road'] as String?,
-      suburb: address['suburb'] as String?,
+      road: nameOf('route'),
+      district: nameOf('sublocality') ?? nameOf('neighborhood'),
     );
   }
 
-  final String? name;
   final String? road;
-  final String? suburb;
+  final String? district;
 
   Place toEntity(LatLng location) {
-    final parts = {
-      name,
-      road,
-      suburb,
-    }.nonNulls.where((part) => part.isNotEmpty).take(2);
+    final parts = [road, district].nonNulls;
 
     return Place(
       location: location,

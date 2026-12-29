@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'core/theme/app_theme.dart';
 import 'features/trip/presentation/bloc/trip_bloc.dart';
 import 'features/trip/presentation/screens/trip_screen.dart';
 
@@ -18,7 +19,7 @@ class App extends StatelessWidget {
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(colorSchemeSeed: Colors.indigo),
+      theme: AppTheme.light,
       home: BlocProvider(
         create: (_) => createTripBloc(),
         child: const TripScreen(),

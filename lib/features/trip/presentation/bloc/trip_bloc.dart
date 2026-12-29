@@ -8,12 +8,12 @@ import 'package:latlong2/latlong.dart';
 import '../../../../core/constants/map_constants.dart';
 import '../../../../core/error/failures.dart';
 import '../../domain/entities/place.dart';
-import '../../domain/entities/tracking_event.dart';
 import '../../domain/entities/trip_route.dart';
 import '../../domain/usecases/get_place.dart';
 import '../../domain/usecases/get_route.dart';
 import '../../domain/usecases/set_connection.dart';
 import '../../domain/usecases/track_captain.dart';
+import '../../domain/usecases/watch_connection.dart';
 
 part 'trip_event.dart';
 part 'trip_state.dart';
@@ -24,15 +24,20 @@ class TripBloc extends Bloc<TripEvent, TripState> {
     required this._getRoute,
     required this._trackCaptain,
     required this._setConnection,
+    required WatchConnection watchConnection,
   }) : super(const TripState.initial()) {
     on<MapTapped>(_onMapTapped);
     on<PointEditRequested>(_onPointEditRequested);
     on<_PlaceRequested>(_onPlaceRequested);
     on<RouteRequested>(_onRouteRequested, transformer: restartable());
     on<TrackingStarted>(_onTrackingStarted);
-    on<_TrackingReceived>(_onTrackingReceived);
-    on<ConnectionToggled>(_onConnectionToggled);
+    on<_CaptainMoved>(_onCaptainMoved);
+    on<_ConnectionChanged>(_onConnectionChanged);
     on<TripReset>(_onTripReset);
+
+    _connectionSubscription = watchConnection().listen(
+      (isConnected) => add(_ConnectionChanged(isConnected: isConnected)),
+    );
   }
 
   static const _minTripMeters = 50;
@@ -41,7 +46,8 @@ class TripBloc extends Bloc<TripEvent, TripState> {
   final GetRoute _getRoute;
   final TrackCaptain _trackCaptain;
   final SetConnection _setConnection;
-  StreamSubscription<TrackingEvent>? _trackingSubscription;
+  late final StreamSubscription<bool> _connectionSubscription;
+  StreamSubscription<double>? _trackingSubscription;
 
   void _onMapTapped(MapTapped event, Emitter<TripState> emit) {
     final point = state.activePoint;
@@ -71,6 +77,7 @@ class TripBloc extends Bloc<TripEvent, TripState> {
       TripState(
         pickup: pickup,
         destination: destination,
+        isConnected: state.isConnected,
         activePoint: switch ((pickup, destination)) {
           (null, _) => TripPoint.pickup,
           (_, null) => TripPoint.destination,
@@ -131,31 +138,49 @@ class TripBloc extends Bloc<TripEvent, TripState> {
 
     emit(state.copyWith(status: TripStatus.tracking));
     _trackingSubscription = _trackCaptain(route)
-        .listen((event) => add(_TrackingReceived(event)));
+        .listen((travelled) => add(_CaptainMoved(travelled)));
+    _setConnection(isConnected: state.isConnected);
   }
 
-  void _onTrackingReceived(_TrackingReceived event, Emitter<TripState> emit) {
+  void _onCaptainMoved(_CaptainMoved event, Emitter<TripState> emit) {
     final route = state.route;
     if (route == null || state.status != TripStatus.tracking) return;
 
-    emit(switch (event.event) {
-      PositionUpdated(:final travelled) => state.copyWith(
-        travelled: travelled,
-        status: travelled >= route.length ? TripStatus.arrived : null,
+    emit(
+      state.copyWith(
+        travelled: event.travelled,
+        status: event.travelled >= route.length ? TripStatus.arrived : null,
       ),
-      ConnectionLost() => state.copyWith(isConnected: false),
-      ConnectionRestored() => state.copyWith(isConnected: true),
-    });
+    );
   }
 
-  void _onConnectionToggled(ConnectionToggled event, Emitter<TripState> emit) {
-    if (state.status == TripStatus.tracking) {
-      _setConnection(isConnected: !state.isConnected);
+  void _onConnectionChanged(_ConnectionChanged event, Emitter<TripState> emit) {
+    final isConnected = event.isConnected;
+    if (isConnected == state.isConnected) return;
+
+    emit(state.copyWith(isConnected: isConnected));
+    _setConnection(isConnected: isConnected);
+    if (!isConnected) return;
+
+    _notify(TripNotice.connectionRestored, emit);
+    _resumePendingRequests();
+  }
+
+  void _resumePendingRequests() {
+    for (final point in TripPoint.values) {
+      final place = state.placeOf(point);
+      if (place != null && place.name == null) {
+        add(_PlaceRequested(point, place.location));
+      }
+    }
+    if (state.status == TripStatus.routeFailed &&
+        state.failure is NetworkFailure) {
+      add(const RouteRequested());
     }
   }
 
   Future<void> _onTripReset(TripReset event, Emitter<TripState> emit) async {
-    emit(const TripState.initial());
+    emit(TripState.initial(isConnected: state.isConnected));
     await _trackingSubscription?.cancel();
   }
 
@@ -166,6 +191,7 @@ class TripBloc extends Bloc<TripEvent, TripState> {
 
   @override
   Future<void> close() async {
+    await _connectionSubscription.cancel();
     await _trackingSubscription?.cancel();
     return super.close();
   }

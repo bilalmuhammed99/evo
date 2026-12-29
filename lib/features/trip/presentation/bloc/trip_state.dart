@@ -11,7 +11,7 @@ enum TripStatus {
   arrived,
 }
 
-enum TripNotice { outsideRiyadh, pointsTooClose }
+enum TripNotice { outsideRiyadh, pointsTooClose, connectionRestored }
 
 class TripState extends Equatable {
   const TripState({
@@ -26,7 +26,8 @@ class TripState extends Equatable {
     this.notice,
   });
 
-  const TripState.initial() : this(activePoint: TripPoint.pickup);
+  const TripState.initial({bool isConnected = true})
+    : this(activePoint: TripPoint.pickup, isConnected: isConnected);
 
   final TripStatus status;
   final Place? pickup;

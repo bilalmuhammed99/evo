@@ -1,39 +1,59 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../domain/entities/trip_route.dart';
 
 class TripMetrics extends StatelessWidget {
   const TripMetrics({
     super.key,
-    required this.distance,
-    required this.duration,
+    required this.route,
+    required this.travelled,
     required this.isLive,
+    required this.showProgress,
   });
 
-  final double distance;
-  final Duration duration;
+  final TripRoute route;
+  final double travelled;
   final bool isLive;
+  final bool showProgress;
 
   @override
   Widget build(BuildContext context) {
-    final suffix = isLive ? '' : ' (آخر تحديث)';
+    final progress = route.length == 0 ? 1.0 : travelled / route.length;
 
-    return Opacity(
-      opacity: isLive ? 1 : 0.6,
-      child: Row(
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 300),
+      opacity: isLive ? 1 : 0.5,
+      child: Column(
+        spacing: 14,
         children: [
-          Expanded(
-            child: _Metric(
-              label: 'المسافة المتبقية$suffix',
-              value: formatDistance(distance),
-            ),
+          Row(
+            spacing: 12,
+            children: [
+              _Metric(
+                icon: Icons.schedule_rounded,
+                label: 'الوصول خلال',
+                value: formatDuration(route.remainingDuration(travelled)),
+              ),
+              _Metric(
+                icon: Icons.route_rounded,
+                label: 'المسافة المتبقية',
+                value: formatDistance(route.remainingDistance(travelled)),
+              ),
+            ],
           ),
-          Expanded(
-            child: _Metric(
-              label: 'الوصول خلال$suffix',
-              value: formatDuration(duration),
+          if (showProgress)
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: progress),
+              duration: const Duration(seconds: 1),
+              builder: (_, value, _) => LinearProgressIndicator(
+                value: value,
+                minHeight: 6,
+                borderRadius: BorderRadius.circular(3),
+                backgroundColor: AppColors.outline,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -41,20 +61,53 @@ class TripMetrics extends StatelessWidget {
 }
 
 class _Metric extends StatelessWidget {
-  const _Metric({required this.label, required this.value});
+  const _Metric({required this.icon, required this.label, required this.value});
 
+  final IconData icon;
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
-    final texts = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
 
-    return Column(
-      children: [
-        Text(label, style: texts.bodySmall),
-        Text(value, style: texts.titleLarge),
-      ],
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          spacing: 10,
+          children: [
+            Icon(icon, color: AppColors.primary),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.muted,
+                    ),
+                  ),
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

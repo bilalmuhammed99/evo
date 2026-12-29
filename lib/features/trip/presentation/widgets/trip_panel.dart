@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../bloc/trip_bloc.dart';
-import 'point_field.dart';
-import 'trip_actions.dart';
+import 'trip_action_button.dart';
+import 'trip_header.dart';
 import 'trip_metrics.dart';
+import 'trip_points_card.dart';
 
 class TripPanel extends StatelessWidget {
   const TripPanel({super.key});
@@ -12,31 +13,30 @@ class TripPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      elevation: 8,
+      elevation: 16,
+      color: Colors.white,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       child: SafeArea(
         top: false,
+        minimum: const EdgeInsets.only(bottom: 16),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
           child: BlocBuilder<TripBloc, TripState>(
             builder: (_, state) => Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 8,
+              spacing: 14,
               children: [
-                for (final point in TripPoint.values)
-                  PointField(
-                    point: point,
-                    place: state.placeOf(point),
-                    isActive: state.canEditPoints && state.activePoint == point,
-                    isEnabled: state.canEditPoints,
-                  ),
+                TripHeader(state: state),
                 if (state.route case final route?)
                   TripMetrics(
-                    distance: route.remainingDistance(state.travelled),
-                    duration: route.remainingDuration(state.travelled),
+                    route: route,
+                    travelled: state.travelled,
                     isLive: state.isConnected,
+                    showProgress: state.isCaptainVisible,
                   ),
-                TripActions(state: state),
+                TripPointsCard(state: state),
+                TripActionButton(status: state.status),
               ],
             ),
           ),
